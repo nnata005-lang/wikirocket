@@ -1,0 +1,81 @@
+name: wikirocket
+
+services:
+  app:
+    container_name: nextjs-app
+    image: wikirocket/app:1.0.0
+    build:
+      context: .
+      dockerfile: Dockerfile.app
+      args:
+        - NODE_ENV=production # dodatna opcija pri build-u
+    env_file:
+      - ./.env # varijable iz fajla
+    ports:
+      - "3000:3000"
+    networks:
+      - wikirocket-net
+    volumes:
+      - type: volume
+        source: node_modules
+        target: /app/node_modules
+      - type: bind # bind-mount ⇒ lakše logovanje/fajlovi
+        source: ./logs
+        target: /app/logs
+    restart: unless-stopped # automatsko pokretanje
+    healthcheck: # healthcheck
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "require('http').get('http://localhost:3000',r=>process.exit(r.statusCode===200?0:1)).on('error',()=>process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 15s
+    profiles: ["prod"] # DODATNA opcija (profiles)
+
+  app-dev:
+    container_name: nextjs-app-dev
+    image: wikirocket/app:dev
+    build:
+      context: .
+      dockerfile: Dockerfile.app
+    command: npm run dev
+    env_file:
+      - ./.env.development
+    ports:
+      - "3001:3000"
+    networks:
+      - wikirocket-net
+    volumes:
+      - type: bind # ključ za “ažuriranje bez novih image-a/kontejnera”
+        source: .
+        target: /app
+      - type: volume
+        source: node_modules
+        target: /app/node_modules
+    restart: unless-stopped
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "require('http').get('http://localhost:3000',r=>process.exit(r.statusCode===200?0:1)).on('error',()=>process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+      start_period: 20s
+    profiles: ["dev"]
+
+networks:
+  wikirocket-net:
+    driver: bridge
+
+volumes:
+  node_modules:
+  wikirocket-data:
